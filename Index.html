@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>DARKZ UI BUILDER</title>
+<style>
+body{margin:0;font-family:Inter;background:#070b12;color:#e5e7eb;height:100vh;display:flex;flex-direction:column;}
+#topbar{height:52px;background:#0b1220;display:flex;align-items:center;padding:0 12px;gap:8px;border-bottom:1px solid #1f2937;}
+#topbar button{background:#111827;border:1px solid #1f2937;color:#e5e7eb;padding:6px 10px;cursor:pointer;}
+#main{flex:1;display:flex;}
+#left{width:260px;background:#0b1220;border-right:1px solid #1f2937;padding:10px;}
+#workspace{flex:1;display:flex;flex-direction:column;}
+#editor{flex:1;background:#020617;color:#e5e7eb;border:none;padding:10px;font-family:monospace;}
+#preview{height:40%;border-top:1px solid #1f2937;background:#020617;}
+.preview-tab{padding:6px;border-bottom:1px solid #1f2937;cursor:pointer;}
+.preview-element{padding:6px;margin:4px 0;background:#111827;cursor:pointer;}
+#props{margin-top:10px;font-size:13px;}
+#props input,#props textarea{width:100%;background:#020617;color:#e5e7eb;border:1px solid #1f2937;margin-bottom:6px;padding:4px;}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+<strong>DARKZSCRIPTS</strong>
+<button onclick="addTab()">Add Tab</button>
+<button onclick="addToggle()">Toggle</button>
+<button onclick="addButton()">Button</button>
+<button onclick="addSlider()">Slider</button>
+<button onclick="addDropdown()">Dropdown</button>
+<button onclick="addTextbox()">Textbox</button>
+<button onclick="viewCode()">View Code</button>
+<button onclick="obfuscate()">Obfuscate</button>
+<button onclick="runPreview()">Run Preview</button>
+</div>
+
+<div id="main">
+<div id="left"><h4>Properties</h4><div id="props">Click a tab or element</div></div>
+
+<div id="workspace">
+<textarea id="editor"></textarea>
+<iframe id="preview"></iframe>
+</div>
+</div>
+
+<script>
+const editor=document.getElementById("editor"),props=document.getElementById("props");let ui={tabs:[]},selected=null;
+
+/* INITIAL LUA */
+editor.value=`-- WindUI Loader
+local WindUI = loadstring(game:HttpGet("https://footagesus.github.io/WindUI/load.lua"))()
+local Window = WindUI:CreateWindow({
+  Title = "Darkz Hub",
+  Author = "Darkz",
+  Background = "rbxassetid://"
+})
+`;
+
+function addTab(){ui.tabs.push({name:"New Tab",icon:"star",elements:[]});render();}
+function addToggle(){currentTab().elements.push({type:"Toggle",title:"Toggle",desc:"Toggle Description",icon:"bird",value:false,callback:'print("Toggle Activated "..tostring(state))'});render();}
+function addButton(){currentTab().elements.push({type:"Button",title:"Button",desc:"Test Button",locked:false,callback:'-- ...'});render();}
+function addSlider(){currentTab().elements.push({type:"Slider",title:"Slider",min:1,max:500,callback:'print(Value)'});render();}
+function addDropdown(){currentTab().elements.push({type:"Dropdown",title:"Dropdown",options:["One","Two","Three"],callback:'print(Value)'});render();}
+function addTextbox(){currentTab().elements.push({type:"Textbox",title:"Textbox",desc:"Textbox Description",placeholder:"Type here...",default:"",callback:'print(Value)'});render();}
+
+function currentTab(){if(!ui.tabs.length)addTab();return ui.tabs[ui.tabs.length-1];}
+
+/* PREVIEW */
+function render(){
+const iframe=document.getElementById("preview");
+iframe.srcdoc=`<body style="background:#020617;color:white;font-family:Inter">
+${ui.tabs.map((t,ti)=>`<div class="preview-tab" onclick="parent.selectTab(${ti})">${t.icon} ${t.name}</div>
+${t.elements.map((e,ei)=>`<div class="preview-element" onclick="parent.selectElement(${ti},${ei})">${e.type}: ${e.title}</div>`).join("")}`).join("")}
+</body>`;regenerateCode();}
+
+function selectTab(i){selected={kind:"tab",i};showTabProps(ui.tabs[i]);}
+function selectElement(ti,ei){selected={kind:"el",ti,ei};showElementProps(ui.tabs[ti].elements[ei]);}
+
+/* PROPERTIES */
+function showTabProps(tab){props.innerHTML=`<label>Name</label><input value="${tab.name}" oninput="tab.name=this.value;render()"><label>Icon</label><input value="${tab.icon}" oninput="tab.icon=this.value;render()">`;}
+function showElementProps(e){let html=`<label>Title</label><input value="${e.title}" oninput="e.title=this.value;render()">`;if(e.type=="Toggle"){html+=`<label>Description</label><input value="${e.desc}" oninput="e.desc=this.value;render()"><label>Icon</label><input value="${e.icon}" oninput="e.icon=this.value;render()"><label>Default Value</label><input value="${e.value}" oninput="e.value=this.value=='true';render()"><label>Callback</label><textarea rows=4 oninput="e.callback=this.value">${e.callback}</textarea>`;}
+if(e.type=="Button"){html+=`<label>Description</label><input value="${e.desc}" oninput="e.desc=this.value;render()"><label>Locked</label><input type="checkbox" ${e.locked?'checked':''} onchange="e.locked=this.checked;render()"><label>Callback</label><textarea rows=4 oninput="e.callback=this.value">${e.callback}</textarea>`;}
+if(e.type=="Slider"){html+=`<label>Min</label><input value="${e.min}" oninput="e.min=+this.value;render()"><label>Max</label><input value="${e.max}" oninput="e.max=+this.value;render()"><label>Callback</label><textarea rows=4 oninput="e.callback=this.value">${e.callback}</textarea>`;}
+if(e.type=="Dropdown"){html+=`<label>Options (comma)</label><input value="${e.options.join(",")}" oninput="e.options=this.value.split(',');render()"><label>Callback</label><textarea rows=4 oninput="e.callback=this.value">${e.callback}</textarea>`;}
+if(e.type=="Textbox"){html+=`<label>Description</label><input value="${e.desc}" oninput="e.desc=this.value;render()"><label>Placeholder</label><input value="${e.placeholder}" oninput="e.placeholder=this.value;render()"><label>Default</label><input value="${e.default}" oninput="e.default=this.value;render()"><label>Callback</label><textarea rows=4 oninput="e.callback=this.value">${e.callback}</textarea>`;}
+props.innerHTML=html;}
+
+/* CODE GENERATION */
+function regenerateCode(){
+let code=editor.value.split("\n\n")[0]+"\n\n";
+ui.tabs.forEach(t=>{
+const varName=t.name.replace(/\W/g,"");
+t.elements.forEach(e=>{
+if(e.type=="Toggle"){code+=`local Toggle = Tab:Toggle({
+    Title = "${e.title}",
+    Desc = "${e.desc}",
+    Icon = "${e.icon}",
+    Type = "Checkbox",
+    Value = ${e.value},
+    Callback = function(state)
+        ${e.callback}
+    end
+})
+`;}
+if(e.type=="Button"){code+=`local Button = Tab:Button({
+    Title = "${e.title}",
+    Desc = "${e.desc}",
+    Locked = ${e.locked||false},
+    Callback = function()
+        ${e.callback}
+    end
+})
+`;}
+if(e.type=="Slider"){code+=`local Slider = Tab:Slider({
+    Title = "${e.title}",
+    Min = ${e.min},
+    Max = ${e.max},
+    Callback = function(Value)
+        ${e.callback}
+    end
+})
+`;}
+if(e.type=="Dropdown"){code+=`local Dropdown = Tab:Dropdown({
+    Title = "${e.title}",
+    Options = {${e.options.map(o=>`"${o}"`).join(",")}},
+    Callback = function(Value)
+        ${e.callback}
+    end
+})
+`;}
+if(e.type=="Textbox"){code+=`local Textbox = Tab:Input({
+    Title = "${e.title}",
+    Desc = "${e.desc}",
+    Placeholder = "${e.placeholder}",
+    Default = "${e.default}",
+    Callback = function(Value)
+        ${e.callback}
+    end
+})
+`;}
+});
+// CompKiller loader example
+code+=`\n-- CompKiller Loader\nCompkiller:Loader("rbxassetid://", 2.5).yield();\n-- CompKiller Window\nlocal Window = Compkiller.new({
+    Name = "COMPKILLER",
+    Keybind = "LeftAlt",
+    Logo = "rbxassetid://",
+    Scale = Compkiller.Scale.Window,
+    TextSize = 15,
+});\n`;
+});
+editor.value=code;
+}
+
+/* VIEW CODE */
+function viewCode(){alert(editor.value);}
+
+/* OBFUSCATOR */
+function obfuscate(){let src=editor.value;const reserved=new Set(["local","function","end","true","false","nil","print","if","then","else","for","while","do","game","loadstring"]);let map={},i=0;src=src.replace(/\b[a-zA-Z_][a-zA-Z0-9_]*\b/g,t=>{if(reserved.has(t))return t;if(!map[t])map[t]="_"+(++i).toString(36);return map[t];});editor.value=src;}
+
+/* PREVIEW SANDBOX */
+function runPreview(){const iframe=document.getElementById("preview");iframe.srcdoc=`<html><body style="background:#020617;color:#e5e7eb;font-family:monospace;"><pre>Preview sandbox executed.\nLua code length: ${editor.value.length}</pre></body></html>`;}
+</script>
+</body>
+</html>
+
